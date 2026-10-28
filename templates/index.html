@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meme Generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%A4%A1</text></svg>">
+
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111; color: #eee;
+           display: flex; flex-direction: column; align-items: center; padding: 40px; }
+    h1 { margin-bottom: 8px; }
+    form { display: flex; gap: 8px; width: 100%; max-width: 640px; margin: 16px 0; }
+    input { flex: 1; padding: 12px; font-size: 16px; border-radius: 8px; border: none; }
+    button { padding: 12px 20px; font-size: 16px; border: none; border-radius: 8px;
+             color: white; cursor: pointer; }
+    #go { background: #4f46e5; }
+    #demo { background: #16a34a; }
+    #demo.running { background: #dc2626; }
+    #copy { background: #0891b2; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    #meme { max-width: 100%; border-radius: 12px; margin-top: 16px; display: none; }
+    #status { color: #9ca3af; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <h1>🤡 Meme Generator</h1>
+  <p>Type an idea — Claude writes the joke, we make the meme.</p>
+  <form id="f">
+    <input id="prompt" placeholder="e.g. monday morning standup meetings" autofocus>
+    <button id="go" type="submit">Generate</button>
+    <button id="demo" type="button">▶ Auto Demo</button>
+    <button id="copy" type="button" disabled>📋 Copy</button>
+  </form>
+  <p id="status"></p>
+  <img id="meme" alt="your meme">
+
+  <script>
+    const f = document.getElementById('f');
+    const img = document.getElementById('meme');
+    const status = document.getElementById('status');
+    const goBtn = document.getElementById('go');
+    const demoBtn = document.getElementById('demo');
+    const copyBtn = document.getElementById('copy');
+    const promptInput = document.getElementById('prompt');
+
+    // Curated funny prompts for the automatic demo.
+    const DEMO_PROMPTS = [
+      "when the code works on the first try",
+      "deploying to production on a friday afternoon",
+      "explaining to my manager why the bug is actually a feature",
+      "merge conflicts at 5pm",
+      "when the intern force-pushes to main",
+      "writing tests vs shipping fast",
+      "my code in dev vs my code in prod",
+      "when QA finds a bug five minutes before launch",
+      "tech debt vs shiny new features",
+      "when the wifi dies during a live demo",
+      "when production is down and nobody knows why",
+      "estimating how long a task will take",
+      "when someone says it works on my machine",
+      "monday morning standup meetings",
+      "when someone closes my PR without reviewing it",
+      "reading the docs vs guessing",
+    ];
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    // Load a meme for `prompt`; resolves once the image is rendered, rejects on error.
+    function loadMeme(prompt) {
+      const url = '/meme?prompt=' + encodeURIComponent(prompt) + '&t=' + Date.now();
+      return new Promise((resolve, reject) => {
+        const probe = new Image();
+        probe.onload = () => {
+          img.src = url;
+          img.style.display = 'block';
+          copyBtn.disabled = false;
+          resolve();
+        };
+        probe.onerror = reject;
+        probe.src = url;
+      });
+    }
+
+    // ----- Manual generate -----
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (demoRunning) return;
+      let prompt = promptInput.value.trim();
+      if (!prompt) {
+        // Nothing typed — surprise the user with a random funny prompt.
+        prompt = DEMO_PROMPTS[Math.floor(Math.random() * DEMO_PROMPTS.length)];
+        promptInput.value = prompt;
+      }
+      goBtn.disabled = true;
+      status.textContent = 'Cooking up your meme...';
+      img.style.display = 'none';
+      try {
+        await loadMeme(prompt);
+        status.textContent = '';
+      } catch {
+        status.textContent = 'Something broke — check the server console.';
+      }
+      goBtn.disabled = false;
+    });
+
+    // ----- Auto demo loop -----
+    let demoRunning = false;
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Sleep in short slices so Stop is responsive mid-wait.
+    async function interruptibleSleep(ms) {
+      const step = 200;
+      for (let waited = 0; waited < ms && demoRunning; waited += step) {
+        await sleep(step);
+      }
+    }
+
+    async function runDemo() {
+      while (demoRunning) {
+        for (const prompt of shuffle(DEMO_PROMPTS)) {
+          if (!demoRunning) return;
+          promptInput.value = prompt;
+          status.textContent = '🎬 Generating: "' + prompt + '"';
+          try {
+            await loadMeme(prompt);
+          } catch {
+            continue; // skip a failed one rather than freezing
+          }
+          if (!demoRunning) return;
+          await interruptibleSleep(5000);
+        }
+      }
+    }
+
+    function startDemo() {
+      demoRunning = true;
+      demoBtn.textContent = '⏹ Stop';
+      demoBtn.classList.add('running');
+      goBtn.disabled = true;
+      runDemo().finally(() => {
+        // Loop ended (only happens after Stop) — reset UI.
+        demoBtn.textContent = '▶ Auto Demo';
+        demoBtn.classList.remove('running');
+        goBtn.disabled = false;
+        status.textContent = '';
+      });
+    }
+
+    function stopDemo() {
+      demoRunning = false; // runDemo()/sleep see this and unwind, triggering reset
+    }
+
+    demoBtn.addEventListener('click', () => {
+      demoRunning ? stopDemo() : startDemo();
+    });
+
+    // ----- Copy current meme to clipboard -----
+    // Copies the image already on screen via a canvas (no re-fetch, so no extra
+    // Claude call and the copied meme exactly matches what's displayed).
+    async function copyMeme() {
+      if (img.style.display === 'none' || !img.src) return;
+      const original = copyBtn.textContent;
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        copyBtn.textContent = '✅ Copied!';
+      } catch (e) {
+        copyBtn.textContent = '⚠️ Failed';
+        console.error('Copy failed:', e);
+      }
+      setTimeout(() => { copyBtn.textContent = original; }, 1500);
+    }
+
+    copyBtn.addEventListener('click', copyMeme);
+  </script>
+</body>
+</html>

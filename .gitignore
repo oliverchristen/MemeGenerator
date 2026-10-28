@@ -1,0 +1,20 @@
+# Secrets — never commit your real key
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Generated / scratch meme images
+test_*.png
+*.local.png
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
