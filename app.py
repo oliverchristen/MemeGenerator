@@ -1,11 +1,14 @@
 """Meme generator: prompt -> Claude picks a known template + writes text per
 panel -> we fetch the template image -> Pillow renders text fitted into each
-template's real text boxes. Never reuses the same template twice in a row."""
+template's real text boxes. Each request offers Claude only a small random
+shortlist of templates that haven't been used recently, so memes stay varied."""
 
 import io
 import os
 import json
 import random
+import threading
+from collections import deque
 
 import requests
 from flask import Flask, render_template, request, send_file, abort
@@ -350,28 +353,40 @@ TEMPLATES = {
 }
 
 
-# Guarantees we never serve the same template twice in a row.
-LAST_TEMPLATE = None
+# Variety control. Left to choose freely from the whole catalog, Claude falls
+# back on the same few favourites. So each request offers it only a random
+# shortlist, and templates used in the last few memes are left out.
+RECENT_LIMIT = min(15, len(TEMPLATES) // 2)  # how many recent templates to block
+SHORTLIST_SIZE = 6                           # how many options Claude sees
+RECENT = deque(maxlen=RECENT_LIMIT)
+_recent_lock = threading.Lock()
 
 
-def pick_fallback() -> str:
-    choices = [n for n in TEMPLATES if n != LAST_TEMPLATE]
-    return random.choice(choices)
+def pick_shortlist() -> list:
+    """Return a random set of templates, leaving out recently used ones."""
+    with _recent_lock:
+        recent = set(RECENT)
+    pool = [n for n in TEMPLATES if n not in recent]
+    return random.sample(pool, min(SHORTLIST_SIZE, len(pool)))
 
 
-def write_meme_text(prompt: str) -> dict:
-    """Ask Claude to pick a template and write one caption per text box.
-    The previously used template is hidden so it cannot be chosen again."""
-    catalog = {name: t["hints"] for name, t in TEMPLATES.items()
-               if name != LAST_TEMPLATE}
+def remember(name: str) -> None:
+    with _recent_lock:
+        RECENT.append(name)
+
+
+def write_meme_text(prompt: str, shortlist: list) -> dict:
+    """Ask Claude to pick one template from `shortlist` and write one caption
+    per text box."""
+    catalog = {name: TEMPLATES[name]["hints"] for name in shortlist}
     msg = client.messages.create(
         model="claude-opus-4-8",
         max_tokens=400,
         messages=[{
             "role": "user",
             "content": (
-                "You are a meme writer. Pick the funniest fitting template for the "
-                "idea, then write the text for EACH of its boxes in order. Return "
+                "You are a meme writer. Pick the template from the list below "
+                "that fits the idea best, then write the text for EACH of its boxes in order. Return "
                 'ONLY JSON: {"template": <exact name>, "boxes": [<text per box>]}. '
                 "The boxes array length MUST equal the number of boxes for that "
                 "template. Captions are short, punchy, UPPERCASE.\n\n"
@@ -432,12 +447,12 @@ def draw_box(draw, img, text, box):
 
 
 def make_meme(prompt: str) -> io.BytesIO:
-    global LAST_TEMPLATE
-    data = write_meme_text(prompt)
+    shortlist = pick_shortlist()
+    data = write_meme_text(prompt, shortlist)
     name = data.get("template")
-    if name not in TEMPLATES or name == LAST_TEMPLATE:
-        name = pick_fallback()
-    LAST_TEMPLATE = name
+    if name not in shortlist:
+        name = random.choice(shortlist)  # Claude went off-list
+    remember(name)
 
     template = TEMPLATES[name]
     boxes_text = data.get("boxes", [])
