@@ -5,21 +5,36 @@ the caption, then renders it in classic Impact-font meme style — right in your
 
 ![status](https://img.shields.io/badge/stack-Flask%20%2B%20Pillow%20%2B%20Claude-blueviolet)
 
+![The meme generator in the browser](docs/screenshot.png)
+
 ---
 
 ## Features
 
 - **Prompt → meme.** Describe a situation; Claude picks the funniest fitting template
   and writes the text for each panel.
-- **28 well-known templates** (Drake, Distracted Boyfriend, Two Buttons, This Is Fine,
+- **44 well-known templates** (Drake, Distracted Boyfriend, Two Buttons, This Is Fine,
   Expanding Brain, They're The Same Picture, …) with **per-panel text placement**.
-- **Never repeats** the same template twice in a row.
+- **Varied output** — the 15 most recently used templates are left out of the next picks.
 - **▶ Auto Demo** — cycles a curated list of funny prompts hands-free, great for a
   live presentation. Press **⏹ Stop** to end it.
 - **📋 Copy** the current meme straight to your clipboard.
 - **Empty + Generate = surprise me** — leave the box blank and it picks a random funny
   prompt for you.
 - **Cross-platform** — runs on Windows, macOS and Linux (see *Fonts* below).
+
+---
+
+## Examples
+
+Each meme below came from the one-line prompt under it.
+
+| | |
+|:---:|:---:|
+| ![Expanding Brain meme about estimates](docs/examples/estimates.png) | ![The Rock Driving meme about "works on my machine"](docs/examples/works-on-my-machine.png) |
+| *estimating how long a task will take* | *when someone says it works on my machine* |
+| ![Two Buttons meme about standups](docs/examples/standup.png) | ![Roll Safe meme about Friday deploys](docs/examples/friday-deploy.png) |
+| *monday morning standup meetings* | *deploying to production on a friday afternoon* |
 
 ---
 
@@ -130,7 +145,10 @@ MemeGenerator/
 ├─ app.py              # Flask app + meme rendering
 ├─ templates/
 │  └─ index.html       # web UI
+├─ docs/               # README screenshot and example memes
 ├─ requirements.txt    # pinned dependencies
+├─ renovate.json       # weekly dependency updates
+├─ start.ps1           # install dependencies and start
 ├─ .gitignore
 └─ README.md
 ```

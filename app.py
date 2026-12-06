@@ -97,7 +97,7 @@ TEMPLATES = {
     },
     "Two Buttons": {
         "url": "https://i.imgflip.com/1g8my4.jpg",
-        "boxes": [(0.08, 0.04, 0.40, 0.12), (0.46, 0.01, 0.46, 0.14),
+        "boxes": [(0.05, 0.04, 0.42, 0.13), (0.53, 0.02, 0.42, 0.13),
                   (0.28, 0.80, 0.58, 0.17)],
         "hints": ["button option 1", "button option 2",
                   "who is sweating over the choice"],
