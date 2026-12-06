@@ -145,6 +145,7 @@ MemeGenerator/
 ├─ app.py              # Flask app + meme rendering
 ├─ templates/
 │  └─ index.html       # web UI
+├─ LICENSE           # MIT License
 ├─ docs/               # README screenshot and example memes
 ├─ requirements.txt    # pinned dependencies
 ├─ renovate.json       # weekly dependency updates
@@ -174,3 +175,10 @@ MemeGenerator/
 - Each generation (including every Auto Demo step) is a real Claude API call and uses
   a small amount of credit. **Stop** the demo to end usage.
 - Meme template images are fetched from Imgflip at request time.
+
+---
+
+## License
+
+The code is licensed under the [MIT License](LICENSE). The license does not cover the meme
+template images: they are fetched from Imgflip at request time and belong to their owners.
