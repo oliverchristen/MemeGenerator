@@ -10,6 +10,7 @@ import random
 import sys
 import threading
 from collections import deque
+from urllib.parse import urlsplit
 
 import requests
 from flask import Flask, render_template, request, send_file, abort
@@ -472,17 +473,40 @@ def make_meme(prompt: str) -> io.BytesIO:
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", max_prompt_length=MAX_PROMPT_LENGTH)
 
 
-@app.route("/meme")
+MAX_PROMPT_LENGTH = 300
+CLIENT_HEADER = "X-Meme-Generator"
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", os.environ.get("HOST", "127.0.0.1")}
+
+
+# Every meme spends Anthropic credit. Other websites can make the browser send
+# requests to this local server, and a DNS rebinding attack can make them look
+# same-origin. So only requests for a local host name, from this page, pass.
+@app.before_request
+def reject_foreign_requests():
+    if urlsplit("//" + request.host).hostname not in LOCAL_HOSTS:
+        abort(403)
+    if request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+        abort(403)
+
+
+@app.route("/meme", methods=["POST"])
 def meme():
-    prompt = request.args.get("prompt", "when the code finally works")
+    if request.headers.get(CLIENT_HEADER) != "1":
+        abort(403)
+    body = request.get_json(silent=True)
+    prompt = body.get("prompt") if isinstance(body, dict) else None
+    if not isinstance(prompt, str) or not prompt.strip():
+        abort(400, description="A prompt is required.")
+    if len(prompt) > MAX_PROMPT_LENGTH:
+        abort(400, description=f"The prompt is longer than {MAX_PROMPT_LENGTH} characters.")
     try:
-        return send_file(make_meme(prompt), mimetype="image/png")
-    except Exception as exc:  # don't leak a raw traceback to the browser
+        return send_file(make_meme(prompt.strip()), mimetype="image/png")
+    except Exception:
         app.logger.exception("Meme generation failed")
-        abort(500, description=str(exc))
+        abort(500, description="Meme generation failed. See the server log.")
 
 
 if __name__ == "__main__":

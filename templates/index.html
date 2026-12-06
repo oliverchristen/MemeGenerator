@@ -27,7 +27,7 @@
   <h1>🤡 Meme Generator</h1>
   <p>Type an idea — Claude writes the joke, we make the meme.</p>
   <form id="f">
-    <input id="prompt" placeholder="e.g. monday morning standup meetings" autofocus>
+    <input id="prompt" maxlength="{{ max_prompt_length }}" placeholder="e.g. monday morning standup meetings" autofocus>
     <button id="go" type="submit">Generate</button>
     <button id="demo" type="button">▶ Auto Demo</button>
     <button id="copy" type="button" disabled>📋 Copy</button>
@@ -64,22 +64,27 @@
       "reading the docs vs guessing",
     ];
 
+    let shownUrl = null;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // Load a meme for `prompt`; resolves once the image is rendered, rejects on error.
-    function loadMeme(prompt) {
-      const url = '/meme?prompt=' + encodeURIComponent(prompt) + '&t=' + Date.now();
-      return new Promise((resolve, reject) => {
-        const probe = new Image();
-        probe.onload = () => {
-          img.src = url;
-          img.style.display = 'block';
-          copyBtn.disabled = false;
-          resolve();
-        };
-        probe.onerror = reject;
-        probe.src = url;
+    async function loadMeme(prompt) {
+      const response = await fetch('/meme', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Meme-Generator': '1' },
+        body: JSON.stringify({ prompt }),
       });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const url = URL.createObjectURL(await response.blob());
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = url;
+      });
+      if (shownUrl) URL.revokeObjectURL(shownUrl);
+      shownUrl = url;
+      img.style.display = 'block';
+      copyBtn.disabled = false;
     }
 
     // ----- Manual generate -----
