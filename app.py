@@ -402,7 +402,7 @@ def write_meme_text(prompt: str, shortlist: list) -> dict:
 
 
 def fetch_image(url: str) -> Image.Image:
-    img = requests.get(url, timeout=8, headers={"User-Agent": "hackathon-meme-gen"})
+    img = requests.get(url, timeout=8, headers={"User-Agent": "MemeGenerator"})
     return Image.open(io.BytesIO(img.content)).convert("RGB")
 
 

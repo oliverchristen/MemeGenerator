@@ -126,7 +126,7 @@ Add an entry to the `TEMPLATES` dict in `app.py`:
 ## Project layout
 
 ```
-hackathon/
+MemeGenerator/
 ├─ app.py              # Flask app + meme rendering
 ├─ templates/
 │  └─ index.html       # web UI
