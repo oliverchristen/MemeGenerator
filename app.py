@@ -7,6 +7,7 @@ import io
 import os
 import json
 import random
+import sys
 import threading
 from collections import deque
 
@@ -485,6 +486,12 @@ def meme():
 
 
 if __name__ == "__main__":
+    # pythonw.exe (the Windows startup shortcut) has no console: sys.stdout and
+    # sys.stderr are None, and the Flask server then never starts listening.
+    if sys.stdout is None or sys.stderr is None:
+        log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.log"), "a", buffering=1, encoding="utf-8")
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "5000"))
     debug = os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes")
